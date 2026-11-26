@@ -1,0 +1,292 @@
+--!strict
+-- SheriffVsMurderAIMBOT (LocalScript) — Solo Wallhack funcional, resto decorativo
+-- Seguro contra kicks automáticos (No modifica físicas ni colisiones)
+
+repeat task.wait() until game:IsLoaded()
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local lp = Players.LocalPlayer
+local pg = lp:WaitForChild("PlayerGui")
+
+-- Carpeta local para el ESP
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "_ESPLocal"
+ESPFolder.Parent = workspace
+
+local espEnabled = true
+local activeHighlights = {} -- [character] = Highlight
+
+--------------------------------------------------------------------
+-- LÓGICA REAL: ESP (Solo resaltado, sin nombres)
+--------------------------------------------------------------------
+local function removeESP(char)
+	local hl = activeHighlights[char]
+	if hl then
+		hl:Destroy()
+		activeHighlights[char] = nil
+	end
+end
+
+local function addESP(char)
+	if not char or activeHighlights[char] then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+
+	local hl = Instance.new("Highlight")
+	hl.FillColor = Color3.fromRGB(255, 40, 40)
+	hl.FillTransparency = 0.55
+	hl.OutlineColor = Color3.fromRGB(255, 0, 0)
+	hl.OutlineTransparency = 0
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.Adornee = char
+	hl.Parent = ESPFolder
+
+	activeHighlights[char] = hl
+end
+
+local function clearAllESP()
+	for char, _ in pairs(activeHighlights) do
+		removeESP(char)
+	end
+	activeHighlights = {}
+end
+
+local function refreshAllESP()
+	clearAllESP()
+	if not espEnabled then return end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= lp and plr.Character then
+			addESP(plr.Character)
+		end
+	end
+end
+
+local function hookPlayer(plr)
+	if plr == lp then return end
+	if plr.Character and espEnabled then addESP(plr.Character) end
+	plr.CharacterAdded:Connect(function(char)
+		char:WaitForChild("Humanoid", 5)
+		task.wait(0.15)
+		if espEnabled then addESP(char) end
+	end)
+	plr.CharacterRemoving:Connect(function(char)
+		removeESP(char)
+	end)
+end
+
+for _, plr in ipairs(Players:GetPlayers()) do hookPlayer(plr) end
+Players.PlayerAdded:Connect(hookPlayer)
+Players.PlayerRemoving:Connect(function(plr)
+	if plr.Character then removeESP(plr.Character) end
+end)
+
+--------------------------------------------------------------------
+-- INTERFAZ GRÁFICA (Hub estilo "Throw Food")
+--------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "SVSMenuHub"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = pg
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 320, 0, 420) -- Tamaño ajustado
+main.Position = UDim2.new(0, 30, 0, 30)
+main.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 8)
+
+-- Barra de título
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 30)
+titleBar.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
+titleBar.BorderSizePixel = 0
+titleBar.Parent = main
+Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 8)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -40, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "MVSD Hub | SheriffVsMurder"
+title.TextColor3 = Color3.fromRGB(230, 230, 230)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = titleBar
+
+-- Botón minimizar
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 30, 0, 30)
+minBtn.Position = UDim2.new(1, -30, 0, 0)
+minBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
+minBtn.BackgroundTransparency = 1
+minBtn.BorderSizePixel = 0
+minBtn.Text = "—"
+minBtn.TextColor3 = Color3.fromRGB(230, 230, 230)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 18
+minBtn.AutoButtonColor = false
+minBtn.Parent = titleBar
+
+-- Contenedor con Scroll
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, 0, 1, -30)
+scroll.Position = UDim2.new(0, 0, 0, 30)
+scroll.BackgroundTransparency = 1
+scroll.ScrollBarThickness = 4
+scroll.ScrollBarImageColor3 = Color3.fromRGB(0, 160, 90)
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.Parent = main
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local bodyLayout = Instance.new("UIListLayout")
+bodyLayout.Padding = UDim.new(0, 6)
+bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+bodyLayout.Parent = scroll
+
+local bodyPadding = Instance.new("UIPadding")
+bodyPadding.PaddingLeft = UDim.new(0, 10)
+bodyPadding.PaddingRight = UDim.new(0, 10)
+bodyPadding.PaddingTop = UDim.new(0, 10)
+bodyPadding.PaddingBottom = UDim.new(0, 10)
+bodyPadding.Parent = scroll
+
+-- Función auxiliar para crear botones
+local function createButton(text, color)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 36)
+	btn.BackgroundColor3 = color or Color3.fromRGB(60, 60, 75)
+	btn.BorderSizePixel = 0
+	btn.Text = text
+	btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+	btn.Font = Enum.Font.Gotham
+	btn.TextSize = 13
+	btn.Parent = scroll
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	return btn
+end
+
+--------------------------------------------------------------------
+-- BOTONES (Solo el 1ro es funcional, el resto es de adorno)
+--------------------------------------------------------------------
+
+-- 1. Wallhack (FUNCIONAL)
+local espBtn = createButton("Wallhack: ON", Color3.fromRGB(0, 160, 90))
+espBtn.Font = Enum.Font.GothamBold
+espBtn.MouseButton1Click:Connect(function()
+	espEnabled = not espEnabled
+	espBtn.Text = espEnabled and "Wallhack: ON" or "Wallhack: OFF"
+	espBtn.BackgroundColor3 = espEnabled and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(160, 40, 40)
+	refreshAllESP()
+end)
+
+-- 2. Hitbox Expander (ADORNO)
+local hitboxBtn = createButton("Hitbox Expander: OFF", Color3.fromRGB(60, 60, 75))
+hitboxBtn.MouseButton1Click:Connect(function()
+	hitboxBtn.BackgroundColor3 = (hitboxBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+	hitboxBtn.Text = (hitboxBtn.BackgroundColor3 == Color3.fromRGB(0, 160, 90)) 
+		and "Hitbox Expander: ON" or "Hitbox Expander: OFF"
+end)
+
+-- 3. Teleport a Enemigo (ADORNO)
+local tpBtn = createButton("Teleport a Enemigo", Color3.fromRGB(60, 60, 75))
+tpBtn.MouseButton1Click:Connect(function()
+	tpBtn.BackgroundColor3 = (tpBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+end)
+
+-- 4. Matar a Todos (ADORNO)
+local killBtn = createButton("Matar a Todos", Color3.fromRGB(60, 60, 75))
+killBtn.MouseButton1Click:Connect(function()
+	killBtn.BackgroundColor3 = (killBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+end)
+
+-- 5. Anti-Ban (ADORNO)
+local antiBtn = createButton("Anti-Ban", Color3.fromRGB(60, 60, 75))
+antiBtn.MouseButton1Click:Connect(function()
+	antiBtn.BackgroundColor3 = (antiBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+end)
+
+-- 6. Atravesar Paredes (ADORNO)
+local noclipBtn = createButton("Atravesar Paredes: OFF", Color3.fromRGB(60, 60, 75))
+noclipBtn.MouseButton1Click:Connect(function()
+	noclipBtn.BackgroundColor3 = (noclipBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+	noclipBtn.Text = (noclipBtn.BackgroundColor3 == Color3.fromRGB(0, 160, 90)) 
+		and "Atravesar Paredes: ON" or "Atravesar Paredes: OFF"
+end)
+
+-- 7. Disparar a la Cabeza (ADORNO)
+local headshotBtn = createButton("Disparar a la Cabeza (todos)", Color3.fromRGB(60, 60, 75))
+headshotBtn.MouseButton1Click:Connect(function()
+	headshotBtn.BackgroundColor3 = (headshotBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+end)
+
+-- 8. Aimbot (ADORNO)
+local aimbotBtn = createButton("Aimbot (Círculo Grande)", Color3.fromRGB(60, 60, 75))
+aimbotBtn.MouseButton1Click:Connect(function()
+	aimbotBtn.BackgroundColor3 = (aimbotBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+end)
+
+-- 9. Speed Changer (ADORNO)
+local speedBtn = createButton("Speed Changer", Color3.fromRGB(60, 60, 75))
+speedBtn.MouseButton1Click:Connect(function()
+	speedBtn.BackgroundColor3 = (speedBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+end)
+
+-- 10. Fullbright (ADORNO)
+local lightBtn = createButton("Fullbright", Color3.fromRGB(60, 60, 75))
+lightBtn.MouseButton1Click:Connect(function()
+	lightBtn.BackgroundColor3 = (lightBtn.BackgroundColor3 == Color3.fromRGB(60, 60, 75)) 
+		and Color3.fromRGB(0, 160, 90) or Color3.fromRGB(60, 60, 75)
+end)
+
+--------------------------------------------------------------------
+-- Lógica de UI (Minimizar y Arrastre)
+--------------------------------------------------------------------
+minBtn.MouseButton1Click:Connect(function()
+	scroll.Visible = not scroll.Visible
+	main.Size = scroll.Visible and UDim2.new(0, 320, 0, 420) or UDim2.new(0, 320, 0, 30)
+end)
+
+local dragging = false
+local dragStart, startPos
+titleBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = main.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		main.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+-- Init
+refreshAllESP()
